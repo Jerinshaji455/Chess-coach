@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessCoach — Interactive Board &amp; Stockfish Trainer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">♞</span>
+        <div>
+          <h1>ChessCoach</h1>
+          <p class="subtitle">Stockfish Analysis &amp; Adaptive Opponent (Beginner → Grandmaster)</p>
+        </div>
+      </div>
+
+      <div class="mode-switch" role="group" aria-label="Mode">
+        <button id="modeCoachBtn" class="mode-btn active" data-mode="coach">
+          Coach &amp; Options
+        </button>
+        <button id="modePlayBtn" class="mode-btn" data-mode="play">
+          Play vs Engine
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="newGameBtn" class="btn btn-secondary" title="Start a new game">New Game</button>
+        <button id="undoBtn" class="btn btn-secondary" title="Undo last move">Undo</button>
+        <button id="flipBtn" class="btn btn-secondary" title="Flip board orientation">Flip</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="board-column">
+        <div class="player-bar top-bar">
+          <div class="player-info">
+            <span class="player-badge" id="topPlayerBadge">Black</span>
+            <span class="player-name" id="topPlayerName">Black</span>
+          </div>
+          <div class="captured-row" id="topCaptured"></div>
+        </div>
+
+        <div class="board-stage">
+          <div class="eval-bar-wrap" title="Stockfish Evaluation">
+            <div class="eval-bar">
+              <div class="eval-fill" id="evalFill" style="height: 50%;"></div>
+            </div>
+            <span class="eval-score" id="evalScore">0.0</span>
+          </div>
+
+          <div class="board-container" id="boardContainer">
+            <div class="chessboard" id="chessboard" aria-label="Chessboard"></div>
+            <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 800 800" aria-hidden="true">
+              <defs>
+                <marker id="arrow-green" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+                  <path d="M0,0 L4,2 L0,4 Z" fill="rgba(34, 197, 94, 0.88)" />
+                </marker>
+                <marker id="arrow-blue" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+                  <path d="M0,0 L4,2 L0,4 Z" fill="rgba(59, 130, 246, 0.82)" />
+                </marker>
+                <marker id="arrow-amber" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+                  <path d="M0,0 L4,2 L0,4 Z" fill="rgba(245, 158, 11, 0.82)" />
+                </marker>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        <div class="player-bar bottom-bar">
+          <div class="player-info">
+            <span class="player-badge" id="bottomPlayerBadge">White</span>
+            <span class="player-name" id="bottomPlayerName">You (White)</span>
+          </div>
+          <div class="captured-row" id="bottomCaptured"></div>
+        </div>
+
+        <div class="status-strip" id="statusStrip">
+          <span class="status-dot" id="engineStatusDot"></span>
+          <span id="gameStatusText">White to move</span>
+          <span class="engine-meta" id="engineMeta">Stockfish initializing…</span>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <!-- Opponent Settings (shown prominently in Play mode, or collapsible) -->
+        <section class="card" id="opponentCard">
+          <div class="card-header">
+            <h2>Engine Settings</h2>
+            <span class="pill" id="levelLabel">Coach Mode</span>
+          </div>
+
+          <div id="playControls" class="play-controls hidden">
+            <div class="control-row">
+              <label for="sideSelect">Play as</label>
+              <select id="sideSelect">
+                <option value="w" selected>White</option>
+                <option value="b">Black</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="levelSelect">Strength</label>
+              <select id="levelSelect">
+                <option value="beginner">Beginner (~400 Elo)</option>
+                <option value="casual">Casual (~800 Elo)</option>
+                <option value="intermediate" selected>Intermediate (~1200 Elo)</option>
+                <option value="club">Club Player (~1600 Elo)</option>
+                <option value="master">Master (~2000 Elo)</option>
+                <option value="grandmaster">Grandmaster (2500+ Elo)</option>
+              </select>
+            </div>
+
+            <label class="toggle-row">
+              <input type="checkbox" id="hintsInPlayToggle" checked />
+              <span>Show Coach Hints &amp; Move Feedback</span>
+            </label>
+          </div>
+
+          <div id="coachControls" class="coach-controls">
+            <div class="control-row">
+              <label for="multiPvSelect">Suggested lines</label>
+              <select id="multiPvSelect">
+                <option value="1">Top 1 move</option>
+                <option value="3" selected>Top 3 moves</option>
+                <option value="5">Top 5 moves</option>
+              </select>
+            </div>
+            <div class="control-row">
+              <label for="depthSelect">Analysis depth</label>
+              <select id="depthSelect">
+                <option value="10">Fast (Depth 10)</option>
+                <option value="14" selected>Balanced (Depth 14)</option>
+                <option value="18">Deep (Depth 18)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Coach Feedback on Last Move -->
+        <section class="card" id="coachFeedbackCard">
+          <div class="card-header">
+            <h2>Coach Feedback</h2>
+            <span class="quality-badge neutral" id="moveQualityBadge">Ready</span>
+          </div>
+          <p class="coach-text" id="coachFeedbackText">
+            Make a move on the board to see top engine options, evaluation, and coaching feedback.
+          </p>
+        </section>
+
+        <!-- Top Candidate Moves -->
+        <section class="card" id="suggestionsCard">
+          <div class="card-header">
+            <h2>Suggested Options</h2>
+            <label class="mini-toggle">
+              <input type="checkbox" id="arrowsToggle" checked />
+              <span>Arrows</span>
+            </label>
+          </div>
+          <div class="suggestions-list" id="suggestionsList">
+            <div class="empty-state">Analyzing starting position…</div>
+          </div>
+        </section>
+
+        <!-- Move History & FEN -->
+        <section class="card history-card">
+          <div class="card-header">
+            <h2>Move History</h2>
+            <div class="history-actions">
+              <button id="copyFenBtn" class="btn-link" title="Copy current FEN">Copy FEN</button>
+              <button id="loadFenBtn" class="btn-link" title="Load a FEN position">Load FEN</button>
+            </div>
+          </div>
+          <div class="move-list" id="moveList"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Promotion Modal -->
+  <div class="modal-backdrop hidden" id="promoModal">
+    <div class="modal">
+      <h3>Choose Promotion Piece</h3>
+      <div class="promo-choices" id="promoChoices"></div>
+    </div>
+  </div>
+
+  <!-- Load FEN Modal -->
+  <div class="modal-backdrop hidden" id="fenModal">
+    <div class="modal">
+      <h3>Load FEN Position</h3>
+      <input type="text" id="fenInput" class="fen-input" placeholder="Paste FEN string here..." />
+      <p class="fen-error hidden" id="fenError">Invalid FEN string.</p>
+      <div class="modal-actions">
+        <button id="cancelFenBtn" class="btn btn-secondary">Cancel</button>
+        <button id="confirmFenBtn" class="btn btn-primary">Load</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/chess.min.js"></script>
+  <script src="pieces.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
